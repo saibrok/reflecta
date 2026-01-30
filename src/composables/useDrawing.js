@@ -1,4 +1,4 @@
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 
 const CANVAS_SIZE = 900;
 const UNDO_LIMIT = 100;
@@ -329,6 +329,43 @@ export const useDrawing = (settings) => {
 
   onMounted(() => {
     renderGuides();
+  });
+
+  const isEditableTarget = (target) => {
+    if (!target) return false;
+
+    const tag = target.tagName;
+
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  };
+
+  const handleKeydown = (event) => {
+    if (isEditableTarget(event.target)) return;
+
+    const isModifier = event.ctrlKey || event.metaKey;
+
+    if (!isModifier) return;
+
+    const code = event.code;
+
+    if (code === 'KeyZ' && !event.shiftKey) {
+      event.preventDefault();
+      undo();
+    } else if (code === 'KeyZ' && event.shiftKey) {
+      event.preventDefault();
+      redo();
+    } else if (code === 'KeyY') {
+      event.preventDefault();
+      redo();
+    }
+  };
+
+  onMounted(() => {
+    window.addEventListener('keydown', handleKeydown);
+  });
+
+  onUnmounted(() => {
+    window.removeEventListener('keydown', handleKeydown);
   });
 
   watch(

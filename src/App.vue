@@ -407,19 +407,6 @@ watch(
         </div>
 
         <div class="field">
-          <label>Undo limit</label>
-          <input
-            v-model.number="settings.undoLimit"
-            class="ui-range"
-            type="range"
-            min="10"
-            max="100"
-            step="5"
-          />
-          <p class="hint">{{ settings.undoLimit }} steps</p>
-        </div>
-
-        <div class="field">
           <label>Colors</label>
           <div class="color-row">
             <label class="color-swatch">

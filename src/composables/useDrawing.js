@@ -56,6 +56,7 @@ export const useDrawing = (settings) => {
   let startPoint = null;
   let shiftPoint = null;
   let shiftActive = false;
+  let altActive = false;
 
   const backgroundStyle = computed(() => ({
     backgroundColor: toRgba(settings.backgroundColor, settings.backgroundOpacity),
@@ -180,6 +181,47 @@ export const useDrawing = (settings) => {
     };
   };
 
+  const snapPointToSectionLine = (point) => {
+    const count = Math.max(1, Number(settings.sections));
+    if (count <= 1) return { ...point };
+    const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) return { ...point };
+    const angle = Math.atan2(dy, dx);
+    const base = (Number(settings.sectionRotation) * Math.PI) / 180;
+    const step = (Math.PI * 2) / count;
+    const snapped = Math.round((angle - base) / step) * step + base;
+    return {
+      x: center.x + Math.cos(snapped) * distance,
+      y: center.y + Math.sin(snapped) * distance,
+    };
+  };
+
+  const drawAltGhost = (point) => {
+    const ctx = getGhostContext();
+    if (!ctx) return;
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+    const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
+    const snapped = snapPointToSectionLine(point);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(72, 224, 197, 0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(center.x, center.y);
+    ctx.lineTo(snapped.x, snapped.y);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(72, 224, 197, 0.7)';
+    ctx.beginPath();
+    ctx.arc(snapped.x, snapped.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
   const updateSnapIndicator = (event) => {
     const isCtrl = event.ctrlKey || event.metaKey;
     const isShift = event.shiftKey;
@@ -216,8 +258,16 @@ export const useDrawing = (settings) => {
     updateCursor(event);
     drawing.value = true;
     startPoint = getPointerPosition(event);
-    lastPoint = startPoint;
-    smoothPoint = { ...lastPoint };
+    if (event.altKey) {
+      const snappedPoint = snapPointToSectionLine(startPoint);
+      lastPoint = snappedPoint;
+      smoothPoint = { ...snappedPoint };
+      altActive = true;
+    } else {
+      lastPoint = startPoint;
+      smoothPoint = { ...lastPoint };
+      altActive = false;
+    }
     shiftActive = false;
     shiftPoint = null;
   };
@@ -245,11 +295,31 @@ export const useDrawing = (settings) => {
       drawGhostSegment(startPoint, shiftPoint);
       return;
     }
+    if (event.altKey) {
+      const rawPoint = getPointerPosition(event);
+      const snappedPoint = snapPointToSectionLine(rawPoint);
+      drawAltGhost(rawPoint);
+      if (!altActive) {
+        altActive = true;
+        lastPoint = snappedPoint;
+        smoothPoint = { ...snappedPoint };
+        return;
+      }
+      drawSegment(lastPoint, snappedPoint);
+      lastPoint = snappedPoint;
+      return;
+    }
+    if (altActive) {
+      altActive = false;
+    }
     if (shiftActive) {
       shiftActive = false;
       shiftPoint = null;
       clearGhost();
       updateSnapIndicator(event);
+    }
+    if (!event.altKey) {
+      clearGhost();
     }
     const rawPoint = getPointerPosition(event);
     const smoothing = settings.smoothingEnabled ? 0.95 : 0;
@@ -264,6 +334,11 @@ export const useDrawing = (settings) => {
 
   const handlePointerMove = (event) => {
     updateCursor(event);
+    if (!drawing.value && event.altKey) {
+      drawAltGhost(getPointerPosition(event));
+    } else if (!drawing.value) {
+      clearGhost();
+    }
     moveStroke(event);
   };
 
@@ -279,6 +354,7 @@ export const useDrawing = (settings) => {
     startPoint = null;
     shiftPoint = null;
     shiftActive = false;
+    altActive = false;
     updateSnapIndicator({ ctrlKey: false, metaKey: false, shiftKey: false });
     saveState();
   };

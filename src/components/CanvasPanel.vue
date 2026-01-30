@@ -1,7 +1,9 @@
 <script setup>
-defineProps({
-  canvasRef: { type: Object, required: true },
-  guideRef: { type: Object, required: true },
+import { onMounted, ref } from 'vue';
+
+const props = defineProps({
+  onCanvasReady: { type: Function, required: true },
+  onGuideReady: { type: Function, required: true },
   cursor: { type: Object, required: true },
   backgroundStyle: { type: Object, required: true },
   canvasSize: { type: Number, required: true },
@@ -10,6 +12,14 @@ defineProps({
   onPointerUp: { type: Function, required: true },
   onPointerLeave: { type: Function, required: true },
   onPointerEnter: { type: Function, required: true },
+});
+
+const canvasEl = ref(null);
+const guideEl = ref(null);
+
+onMounted(() => {
+  props.onCanvasReady(canvasEl.value);
+  props.onGuideReady(guideEl.value);
 });
 </script>
 
@@ -22,7 +32,7 @@ defineProps({
     <div class="canvas-wrap" @contextmenu.prevent>
       <div class="canvas-bg" :style="backgroundStyle"></div>
       <canvas
-        ref="canvasRef"
+        ref="canvasEl"
         class="draw-canvas"
         :width="canvasSize"
         :height="canvasSize"
@@ -34,7 +44,7 @@ defineProps({
         @pointerenter="onPointerEnter"
       ></canvas>
       <canvas
-        ref="guideRef"
+        ref="guideEl"
         class="guide-canvas"
         :width="canvasSize"
         :height="canvasSize"

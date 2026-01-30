@@ -55,7 +55,7 @@ export const useDrawing = (settings) => {
   const getCanvasContext = () => {
     const canvas = canvasRef.value;
     if (!canvas) return null;
-    return canvas.getContext('2d');
+    return canvas.getContext('2d', { willReadFrequently: true });
   };
 
   const getPointerPosition = (event) => {
@@ -329,8 +329,12 @@ export const useDrawing = (settings) => {
 
   return {
     CANVAS_SIZE,
-    canvasRef,
-    guideRef,
+    setCanvasEl: (el) => {
+      canvasRef.value = el;
+    },
+    setGuideEl: (el) => {
+      guideRef.value = el;
+    },
     cursor,
     backgroundStyle,
     startStroke,

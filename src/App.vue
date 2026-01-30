@@ -7,8 +7,8 @@ import { useDrawing } from './composables/useDrawing.js';
 const { settings } = useSettings();
 const {
   CANVAS_SIZE,
-  canvasRef,
-  guideRef,
+  setCanvasEl,
+  setGuideEl,
   cursor,
   backgroundStyle,
   startStroke,
@@ -33,8 +33,8 @@ const {
       :on-export="exportPng"
     />
     <CanvasPanel
-      :canvas-ref="canvasRef"
-      :guide-ref="guideRef"
+      :on-canvas-ready="setCanvasEl"
+      :on-guide-ready="setGuideEl"
       :cursor="cursor"
       :background-style="backgroundStyle"
       :canvas-size="CANVAS_SIZE"

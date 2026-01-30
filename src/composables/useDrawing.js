@@ -47,11 +47,13 @@ const reflectPointAcrossAxis = (point, axisAngle, center) => {
   };
 };
 
-const getSectionRotation = (settings) =>
-  settings.sections === 2 && settings.mirrorForTwo ? 90 : Number(settings.sectionRotation);
+const getSectionRotation = (settings) => Number(settings.sectionRotation);
 
 const getMirrorAxisAngle = (settings) =>
-  settings.sections === 2 && settings.mirrorForTwo ? 0 : (Number(settings.sectionRotation) * Math.PI) / 180;
+  settings.mirrorAxis === 'topBottom' ? Math.PI / 2 : 0;
+
+const getMirrorLineAngle = (settings) =>
+  settings.mirrorAxis === 'topBottom' ? 0 : Math.PI / 2;
 
 export const useDrawing = (settings) => {
   const canvasRef = ref(null);
@@ -231,8 +233,8 @@ export const useDrawing = (settings) => {
     if (distance === 0) return { ...to };
     const angle = Math.atan2(dy, dx);
     const step = (Math.PI * 2) / count;
-    const base = (settings.sections === 2 && settings.mirrorForTwo)
-      ? 0
+    const base = settings.sections === 2 && settings.mirrorForTwo
+      ? getMirrorLineAngle(settings)
       : (getSectionRotation(settings) * Math.PI) / 180;
     const snapped = Math.round((angle - base) / step) * step + base;
     return {
@@ -250,8 +252,8 @@ export const useDrawing = (settings) => {
     const distance = Math.hypot(dx, dy);
     if (distance === 0) return { ...point };
     const angle = Math.atan2(dy, dx);
-    const base = (settings.sections === 2 && settings.mirrorForTwo)
-      ? 0
+    const base = settings.sections === 2 && settings.mirrorForTwo
+      ? getMirrorLineAngle(settings)
       : (getSectionRotation(settings) * Math.PI) / 180;
     const step = (Math.PI * 2) / count;
     const snapped = Math.round((angle - base) / step) * step + base;
@@ -500,15 +502,28 @@ export const useDrawing = (settings) => {
     const center = size / 2;
 
     if (settings.showSections && settings.sections > 1) {
-      const rotationOffset = (getSectionRotation(settings) * Math.PI) / 180;
+      const useMirror = settings.sections === 2 && settings.mirrorForTwo;
+      const rotationOffset = useMirror
+        ? getMirrorLineAngle(settings)
+        : (getSectionRotation(settings) * Math.PI) / 180;
       ctx.strokeStyle = 'rgba(72, 224, 197, 0.18)';
       ctx.beginPath();
-      for (let i = 0; i < settings.sections; i += 1) {
-        const angle = rotationOffset + (Math.PI * 2 * i) / settings.sections;
-        const x = center + Math.cos(angle) * center;
-        const y = center + Math.sin(angle) * center;
-        ctx.moveTo(center, center);
-        ctx.lineTo(x, y);
+      if (useMirror) {
+        if (settings.mirrorAxis === 'leftRight') {
+          ctx.moveTo(center, 0);
+          ctx.lineTo(center, size);
+        } else {
+          ctx.moveTo(0, center);
+          ctx.lineTo(size, center);
+        }
+      } else {
+        for (let i = 0; i < settings.sections; i += 1) {
+          const angle = rotationOffset + (Math.PI * 2 * i) / settings.sections;
+          const x = center + Math.cos(angle) * center;
+          const y = center + Math.sin(angle) * center;
+          ctx.moveTo(center, center);
+          ctx.lineTo(x, y);
+        }
       }
       ctx.stroke();
       ctx.strokeStyle = 'rgba(255,255,255,0.12)';

@@ -33,8 +33,22 @@ defineProps({
         />
       </div>
 
-      <div v-if="settings.sections === 2" class="field">
-        <BaseToggle v-model="settings.mirrorForTwo">Mirror instead of radial</BaseToggle>
+      <div
+        v-if="settings.sections === 2"
+        class="field"
+      >
+        <BaseToggle v-model="settings.mirrorForTwo">Mirror</BaseToggle>
+      </div>
+
+      <div
+        v-if="settings.sections === 2 && settings.mirrorForTwo"
+        class="field"
+      >
+        <label>Mirror axis</label>
+        <BaseSelect v-model="settings.mirrorAxis">
+          <option value="leftRight">Left/Right</option>
+          <option value="topBottom">Top/Bottom</option>
+        </BaseSelect>
       </div>
 
       <div class="field">
@@ -106,7 +120,7 @@ defineProps({
       </div>
 
       <div
-        v-if="settings.showSections"
+        v-if="settings.showSections && !(settings.sections === 2 && settings.mirrorForTwo)"
         class="field"
       >
         <label>Section rotation</label>

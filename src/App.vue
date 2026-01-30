@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import BaseButton from './ui/BaseButton.vue';
 import BaseSelect from './ui/BaseSelect.vue';
 import BaseToggle from './ui/BaseToggle.vue';
+import BaseRange from './ui/BaseRange.vue';
+import BaseColor from './ui/BaseColor.vue';
 
 const CANVAS_SIZE = 900;
 const UNDO_LIMIT = 100;
@@ -406,10 +408,8 @@ watch(
 
         <div class="field">
           <label>Brush size</label>
-          <input
-            v-model.number="settings.brushSize"
-            class="ui-range"
-            type="range"
+          <BaseRange
+            v-model="settings.brushSize"
             min="1"
             max="60"
             step="1"
@@ -424,29 +424,21 @@ watch(
         <div class="field">
           <label>Colors</label>
           <div class="color-row">
-            <label class="color-swatch">
-              <span>LMB</span>
-              <input
-                v-model="settings.primaryColor"
-                type="color"
-              />
-            </label>
-            <label class="color-swatch">
-              <span>RMB</span>
-              <input
-                v-model="settings.secondaryColor"
-                type="color"
-              />
-            </label>
+            <div class="color-item">
+              <span class="color-label">LMB</span>
+              <BaseColor v-model="settings.primaryColor" />
+            </div>
+            <div class="color-item">
+              <span class="color-label">RMB</span>
+              <BaseColor v-model="settings.secondaryColor" />
+            </div>
           </div>
         </div>
 
         <div class="field">
           <label>Opacity</label>
-          <input
-            v-model.number="settings.opacity"
-            class="ui-range"
-            type="range"
+          <BaseRange
+            v-model="settings.opacity"
             min="0.05"
             max="1"
             step="0.05"
@@ -456,18 +448,13 @@ watch(
         <div class="field">
           <label>Background</label>
           <div class="color-row">
-            <label class="color-swatch">
-              <input
-                v-model="settings.backgroundColor"
-                type="color"
-              />
-            </label>
+            <div class="color-item">
+              <BaseColor v-model="settings.backgroundColor" />
+            </div>
           </div>
           <label class="sub-label">Background opacity</label>
-          <input
-            v-model.number="settings.backgroundOpacity"
-            class="ui-range"
-            type="range"
+          <BaseRange
+            v-model="settings.backgroundOpacity"
             min="0"
             max="1"
             step="0.05"
@@ -488,10 +475,8 @@ watch(
           class="field"
         >
           <label>Section rotation</label>
-          <input
-            v-model.number="settings.sectionRotation"
-            class="ui-range"
-            type="range"
+          <BaseRange
+            v-model="settings.sectionRotation"
             min="0"
             max="360"
             step="1"
@@ -519,10 +504,8 @@ watch(
           class="field"
         >
           <label>Guide rotation</label>
-          <input
-            v-model.number="settings.guideRotation"
-            class="ui-range"
-            type="range"
+          <BaseRange
+            v-model="settings.guideRotation"
             min="0"
             max="360"
             step="1"

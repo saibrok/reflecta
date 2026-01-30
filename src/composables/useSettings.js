@@ -7,6 +7,7 @@ export const useSettings = () => {
     sections: 6,
     sectionRotation: 0,
     showSections: true,
+    mirrorForTwo: false,
     guideRotation: 0,
     showGuides: true,
     brushSize: 6,

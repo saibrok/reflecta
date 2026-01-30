@@ -33,6 +33,10 @@ defineProps({
         />
       </div>
 
+      <div v-if="settings.sections === 2" class="field">
+        <BaseToggle v-model="settings.mirrorForTwo">Mirror instead of radial</BaseToggle>
+      </div>
+
       <div class="field">
         <label>
           <div class="brush-size-label">

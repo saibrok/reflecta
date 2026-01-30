@@ -31,6 +31,28 @@ const rotatePoint = (point, angle, center) => {
   };
 };
 
+const reflectPointAcrossAxis = (point, axisAngle, center) => {
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  const cos = Math.cos(-axisAngle);
+  const sin = Math.sin(-axisAngle);
+  const rx = dx * cos - dy * sin;
+  const ry = dx * sin + dy * cos;
+  const reflectedX = -rx;
+  const cosBack = Math.cos(axisAngle);
+  const sinBack = Math.sin(axisAngle);
+  return {
+    x: center.x + reflectedX * cosBack - ry * sinBack,
+    y: center.y + reflectedX * sinBack + ry * cosBack,
+  };
+};
+
+const getSectionRotation = (settings) =>
+  settings.sections === 2 && settings.mirrorForTwo ? 90 : Number(settings.sectionRotation);
+
+const getMirrorAxisAngle = (settings) =>
+  settings.sections === 2 && settings.mirrorForTwo ? 0 : (Number(settings.sectionRotation) * Math.PI) / 180;
+
 export const useDrawing = (settings) => {
   const canvasRef = ref(null);
   const guideRef = ref(null);
@@ -90,6 +112,10 @@ export const useDrawing = (settings) => {
 
     const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
     const count = Math.max(1, Number(settings.sections));
+    const useMirror = count === 2 && settings.mirrorForTwo;
+    const axisAngle = useMirror
+      ? getMirrorAxisAngle(settings)
+      : (getSectionRotation(settings) * Math.PI) / 180;
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -104,14 +130,28 @@ export const useDrawing = (settings) => {
       ctx.strokeStyle = activeColor.value;
     }
 
-    for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count;
-      const start = rotatePoint(from, angle, center);
-      const end = rotatePoint(to, angle, center);
+    if (useMirror) {
       ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
       ctx.stroke();
+
+      const mirrorStart = reflectPointAcrossAxis(from, axisAngle, center);
+      const mirrorEnd = reflectPointAcrossAxis(to, axisAngle, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorStart.x, mirrorStart.y);
+      ctx.lineTo(mirrorEnd.x, mirrorEnd.y);
+      ctx.stroke();
+    } else {
+      for (let i = 0; i < count; i += 1) {
+        const angle = (Math.PI * 2 * i) / count;
+        const start = rotatePoint(from, angle, center);
+        const end = rotatePoint(to, angle, center);
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -124,6 +164,10 @@ export const useDrawing = (settings) => {
 
     const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
     const count = Math.max(1, Number(settings.sections));
+    const useMirror = count === 2 && settings.mirrorForTwo;
+    const axisAngle = useMirror
+      ? getMirrorAxisAngle(settings)
+      : (getSectionRotation(settings) * Math.PI) / 180;
 
     ctx.save();
     ctx.lineCap = 'round';
@@ -132,14 +176,28 @@ export const useDrawing = (settings) => {
     ctx.globalAlpha = 0.6;
     ctx.strokeStyle = settings.eraser ? 'rgba(255,255,255,0.6)' : toRgba(activeColor.value, 0.6);
 
-    for (let i = 0; i < count; i += 1) {
-      const angle = (Math.PI * 2 * i) / count;
-      const start = rotatePoint(from, angle, center);
-      const end = rotatePoint(to, angle, center);
+    if (useMirror) {
       ctx.beginPath();
-      ctx.moveTo(start.x, start.y);
-      ctx.lineTo(end.x, end.y);
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
       ctx.stroke();
+
+      const mirrorStart = reflectPointAcrossAxis(from, axisAngle, center);
+      const mirrorEnd = reflectPointAcrossAxis(to, axisAngle, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorStart.x, mirrorStart.y);
+      ctx.lineTo(mirrorEnd.x, mirrorEnd.y);
+      ctx.stroke();
+    } else {
+      for (let i = 0; i < count; i += 1) {
+        const angle = (Math.PI * 2 * i) / count;
+        const start = rotatePoint(from, angle, center);
+        const end = rotatePoint(to, angle, center);
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+      }
     }
 
     ctx.restore();
@@ -173,7 +231,9 @@ export const useDrawing = (settings) => {
     if (distance === 0) return { ...to };
     const angle = Math.atan2(dy, dx);
     const step = (Math.PI * 2) / count;
-    const base = (Number(settings.sectionRotation) * Math.PI) / 180;
+    const base = (settings.sections === 2 && settings.mirrorForTwo)
+      ? 0
+      : (getSectionRotation(settings) * Math.PI) / 180;
     const snapped = Math.round((angle - base) / step) * step + base;
     return {
       x: from.x + Math.cos(snapped) * distance,
@@ -190,7 +250,9 @@ export const useDrawing = (settings) => {
     const distance = Math.hypot(dx, dy);
     if (distance === 0) return { ...point };
     const angle = Math.atan2(dy, dx);
-    const base = (Number(settings.sectionRotation) * Math.PI) / 180;
+    const base = (settings.sections === 2 && settings.mirrorForTwo)
+      ? 0
+      : (getSectionRotation(settings) * Math.PI) / 180;
     const step = (Math.PI * 2) / count;
     const snapped = Math.round((angle - base) / step) * step + base;
     return {
@@ -438,7 +500,7 @@ export const useDrawing = (settings) => {
     const center = size / 2;
 
     if (settings.showSections && settings.sections > 1) {
-      const rotationOffset = (Number(settings.sectionRotation) * Math.PI) / 180;
+      const rotationOffset = (getSectionRotation(settings) * Math.PI) / 180;
       ctx.strokeStyle = 'rgba(72, 224, 197, 0.18)';
       ctx.beginPath();
       for (let i = 0; i < settings.sections; i += 1) {
@@ -457,7 +519,9 @@ export const useDrawing = (settings) => {
       return;
     }
 
-    const guideRotation = (Number(settings.guideRotation) * Math.PI) / 180;
+    const guideRotationValue = Number(settings.guideRotation);
+    const guideRotation = (Number.isFinite(guideRotationValue) ? guideRotationValue : 0) *
+      (Math.PI / 180);
 
     if (settings.guide === 'grid-2') {
       ctx.beginPath();
@@ -606,6 +670,7 @@ export const useDrawing = (settings) => {
     },
     setGuideEl: (el) => {
       guideRef.value = el;
+      renderGuides();
     },
     setGhostEl: (el) => {
       ghostRef.value = el;

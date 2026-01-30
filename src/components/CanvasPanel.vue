@@ -29,8 +29,14 @@ onMounted(() => {
       <h2>Canvas</h2>
       <p>Fixed square, transparent background.</p>
     </div>
-    <div class="canvas-wrap" @contextmenu.prevent>
-      <div class="canvas-bg" :style="backgroundStyle"></div>
+    <div
+      class="canvas-wrap"
+      @contextmenu.prevent
+    >
+      <div
+        class="canvas-bg"
+        :style="backgroundStyle"
+      ></div>
       <canvas
         ref="canvasEl"
         class="draw-canvas"

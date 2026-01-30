@@ -31,13 +31,21 @@ defineProps({
           min="1"
           max="24"
         />
-        <p class="hint">Any integer, odd or even.</p>
       </div>
 
       <div class="field">
-        <label>Brush size</label>
-        <BaseRange v-model="settings.brushSize" min="1" max="60" step="1" />
-        <p class="hint">{{ settings.brushSize }} px</p>
+        <label>
+          <div class="brush-size-label">
+            <div>Brush size</div>
+            <div>{{ settings.brushSize }} px</div>
+          </div>
+        </label>
+        <BaseRange
+          v-model="settings.brushSize"
+          min="1"
+          max="60"
+          step="1"
+        />
       </div>
 
       <div class="field">
@@ -60,7 +68,12 @@ defineProps({
 
       <div class="field">
         <label>Opacity</label>
-        <BaseRange v-model="settings.opacity" min="0.05" max="1" step="0.05" />
+        <BaseRange
+          v-model="settings.opacity"
+          min="0.05"
+          max="1"
+          step="0.05"
+        />
       </div>
 
       <div class="field">
@@ -71,7 +84,12 @@ defineProps({
           </div>
         </div>
         <label class="sub-label">Background opacity</label>
-        <BaseRange v-model="settings.backgroundOpacity" min="0" max="1" step="0.05" />
+        <BaseRange
+          v-model="settings.backgroundOpacity"
+          min="0"
+          max="1"
+          step="0.05"
+        />
         <BaseToggle v-model="settings.exportBackground">Export background</BaseToggle>
       </div>
 
@@ -83,13 +101,24 @@ defineProps({
         </div>
       </div>
 
-      <div v-if="settings.showSections" class="field">
+      <div
+        v-if="settings.showSections"
+        class="field"
+      >
         <label>Section rotation</label>
-        <BaseRange v-model="settings.sectionRotation" min="0" max="360" step="1" />
+        <BaseRange
+          v-model="settings.sectionRotation"
+          min="0"
+          max="360"
+          step="1"
+        />
         <p class="hint">{{ settings.sectionRotation }}°</p>
       </div>
 
-      <div v-if="settings.showGuides" class="field">
+      <div
+        v-if="settings.showGuides"
+        class="field"
+      >
         <label>Guides</label>
         <BaseSelect v-model="settings.guide">
           <option value="none">None</option>
@@ -101,9 +130,17 @@ defineProps({
         <p class="hint">Overlay guides are not exported.</p>
       </div>
 
-      <div v-if="settings.showGuides" class="field">
+      <div
+        v-if="settings.showGuides"
+        class="field"
+      >
         <label>Guide rotation</label>
-        <BaseRange v-model="settings.guideRotation" min="0" max="360" step="1" />
+        <BaseRange
+          v-model="settings.guideRotation"
+          min="0"
+          max="360"
+          step="1"
+        />
         <p class="hint">{{ settings.guideRotation }}°</p>
       </div>
 
@@ -123,12 +160,38 @@ defineProps({
       <div class="field">
         <label>Actions</label>
         <div class="actions-row">
-          <BaseButton size="sm" variant="ghost" @click="onUndo">Undo</BaseButton>
-          <BaseButton size="sm" variant="ghost" @click="onRedo">Redo</BaseButton>
-          <BaseButton size="sm" variant="ghost" @click="onClear">Clear</BaseButton>
-          <BaseButton size="sm" @click="onExport">Export PNG</BaseButton>
+          <BaseButton
+            size="sm"
+            variant="ghost"
+            @click="onUndo"
+            >Undo</BaseButton
+          >
+          <BaseButton
+            size="sm"
+            variant="ghost"
+            @click="onRedo"
+            >Redo</BaseButton
+          >
+          <BaseButton
+            size="sm"
+            variant="ghost"
+            @click="onClear"
+            >Clear</BaseButton
+          >
+          <BaseButton
+            size="sm"
+            @click="onExport"
+            >Export PNG</BaseButton
+          >
         </div>
       </div>
     </div>
   </section>
 </template>
+
+<style>
+.brush-size-label {
+  display: flex;
+  justify-content: space-between;
+}
+</style>

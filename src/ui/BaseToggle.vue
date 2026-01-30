@@ -2,22 +2,34 @@
 defineProps({
   modelValue: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
-})
+});
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue']);
 
 const onChange = (event) => {
-  emit('update:modelValue', event.target.checked)
-}
+  emit('update:modelValue', event.target.checked);
+};
 </script>
 
 <template>
-  <label class="ui-toggle" :class="{ 'ui-toggle--disabled': disabled }">
-    <input type="checkbox" :checked="modelValue" :disabled="disabled" @change="onChange" />
+  <label
+    class="ui-toggle"
+    :class="{ 'ui-toggle--disabled': disabled }"
+  >
+    <input
+      type="checkbox"
+      :checked="modelValue"
+      :disabled="disabled"
+      @change="onChange"
+    />
     <span class="ui-toggle__track">
       <span class="ui-toggle__thumb"></span>
     </span>
-    <span v-if="$slots.default" class="ui-toggle__label"><slot /></span>
+    <span
+      v-if="$slots.default"
+      class="ui-toggle__label"
+      ><slot
+    /></span>
   </label>
 </template>
 
@@ -47,7 +59,9 @@ const onChange = (event) => {
   display: inline-flex;
   align-items: center;
   padding: 3px;
-  transition: background 0.2s ease, border-color 0.2s ease;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .ui-toggle__thumb {
@@ -56,7 +70,9 @@ const onChange = (event) => {
   border-radius: 50%;
   background: var(--text);
   transform: translateX(0);
-  transition: transform 0.2s ease, background 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease;
 }
 
 .ui-toggle input:checked + .ui-toggle__track {

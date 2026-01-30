@@ -271,10 +271,22 @@ export const useDrawing = (settings) => {
       const two = (size * 2) / 3;
       const centerPoint = { x: center, y: center };
       const lines = [
-        [{ x: one, y: 0 }, { x: one, y: size }],
-        [{ x: two, y: 0 }, { x: two, y: size }],
-        [{ x: 0, y: one }, { x: size, y: one }],
-        [{ x: 0, y: two }, { x: size, y: two }],
+        [
+          { x: one, y: 0 },
+          { x: one, y: size },
+        ],
+        [
+          { x: two, y: 0 },
+          { x: two, y: size },
+        ],
+        [
+          { x: 0, y: one },
+          { x: size, y: one },
+        ],
+        [
+          { x: 0, y: two },
+          { x: size, y: two },
+        ],
       ];
       lines.forEach(([a, b]) => {
         const ra = rotatePoint(a, guideRotation, centerPoint);

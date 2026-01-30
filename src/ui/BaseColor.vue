@@ -2,19 +2,30 @@
 defineProps({
   modelValue: { type: String, default: '#ffffff' },
   disabled: { type: Boolean, default: false },
-})
+});
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue']);
 
 const onInput = (event) => {
-  emit('update:modelValue', event.target.value)
-}
+  emit('update:modelValue', event.target.value);
+};
 </script>
 
 <template>
-  <label class="ui-color" :class="{ 'ui-color--disabled': disabled }">
-    <input type="color" :value="modelValue" :disabled="disabled" @input="onInput" />
-    <span class="ui-color__swatch" :style="{ backgroundColor: modelValue }"></span>
+  <label
+    class="ui-color"
+    :class="{ 'ui-color--disabled': disabled }"
+  >
+    <input
+      type="color"
+      :value="modelValue"
+      :disabled="disabled"
+      @input="onInput"
+    />
+    <span
+      class="ui-color__swatch"
+      :style="{ backgroundColor: modelValue }"
+    ></span>
     <span class="ui-color__value">{{ modelValue }}</span>
   </label>
 </template>

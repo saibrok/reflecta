@@ -1,5 +1,5 @@
 <script setup>
-import { computed } from 'vue'
+import { computed } from 'vue';
 
 const props = defineProps({
   modelValue: { type: [Number, String], default: 0 },
@@ -7,26 +7,29 @@ const props = defineProps({
   max: { type: [Number, String], default: 100 },
   step: { type: [Number, String], default: 1 },
   disabled: { type: Boolean, default: false },
-})
+});
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue']);
 
 const onInput = (event) => {
-  emit('update:modelValue', Number(event.target.value))
-}
+  emit('update:modelValue', Number(event.target.value));
+};
 
 const progress = computed(() => {
-  const min = Number(props.min)
-  const max = Number(props.max)
-  const value = Number(props.modelValue)
-  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0
-  const clamped = Math.min(max, Math.max(min, value))
-  return ((clamped - min) / (max - min)) * 100
-})
+  const min = Number(props.min);
+  const max = Number(props.max);
+  const value = Number(props.modelValue);
+  if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) return 0;
+  const clamped = Math.min(max, Math.max(min, value));
+  return ((clamped - min) / (max - min)) * 100;
+});
 </script>
 
 <template>
-  <div class="ui-range" :style="{ '--range-percent': `${progress}%` }">
+  <div
+    class="ui-range"
+    :style="{ '--range-percent': `${progress}%` }"
+  >
     <input
       type="range"
       :value="modelValue"

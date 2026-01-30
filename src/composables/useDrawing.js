@@ -1,0 +1,346 @@
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+
+const CANVAS_SIZE = 900;
+const UNDO_LIMIT = 100;
+
+const toRgba = (hex, alpha = 1) => {
+  const normalized = hex.replace('#', '').trim();
+  const value =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((ch) => ch + ch)
+          .join('')
+      : normalized;
+  const int = parseInt(value, 16);
+  if (Number.isNaN(int)) return `rgba(0,0,0,${alpha})`;
+  const r = (int >> 16) & 255;
+  const g = (int >> 8) & 255;
+  const b = int & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+const rotatePoint = (point, angle, center) => {
+  const dx = point.x - center.x;
+  const dy = point.y - center.y;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return {
+    x: center.x + dx * cos - dy * sin,
+    y: center.y + dx * sin + dy * cos,
+  };
+};
+
+export const useDrawing = (settings) => {
+  const canvasRef = ref(null);
+  const guideRef = ref(null);
+  const undoStack = ref([]);
+  const redoStack = ref([]);
+  const drawing = ref(false);
+  const activeColor = ref(settings.primaryColor);
+  const cursor = reactive({
+    xPercent: 50,
+    yPercent: 50,
+    sizePx: settings.brushSize,
+    visible: false,
+  });
+
+  let lastPoint = null;
+  let smoothPoint = null;
+
+  const backgroundStyle = computed(() => ({
+    backgroundColor: toRgba(settings.backgroundColor, settings.backgroundOpacity),
+  }));
+
+  const getCanvasContext = () => {
+    const canvas = canvasRef.value;
+    if (!canvas) return null;
+    return canvas.getContext('2d');
+  };
+
+  const getPointerPosition = (event) => {
+    const canvas = canvasRef.value;
+    const rect = canvas.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    return {
+      x: (event.clientX - rect.left) * scale,
+      y: (event.clientY - rect.top) * scale,
+    };
+  };
+
+  const drawSegment = (from, to) => {
+    const ctx = getCanvasContext();
+    if (!ctx) return;
+
+    const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
+    const count = Math.max(1, Number(settings.sections));
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Number(settings.brushSize);
+    ctx.globalAlpha = Number(settings.opacity);
+
+    if (settings.eraser) {
+      ctx.globalCompositeOperation = 'destination-out';
+    } else {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = activeColor.value;
+    }
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = (Math.PI * 2 * i) / count;
+      const start = rotatePoint(from, angle, center);
+      const end = rotatePoint(to, angle, center);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  };
+
+  const updateCursor = (event) => {
+    const canvas = canvasRef.value;
+    if (!canvas) return;
+    const pos = getPointerPosition(event);
+    const rect = canvas.getBoundingClientRect();
+    const scale = rect.width / CANVAS_SIZE;
+    cursor.xPercent = (pos.x / CANVAS_SIZE) * 100;
+    cursor.yPercent = (pos.y / CANVAS_SIZE) * 100;
+    cursor.sizePx = Math.max(2, Number(settings.brushSize) * scale);
+    cursor.visible = true;
+  };
+
+  const startStroke = (event) => {
+    activeColor.value = event.button === 2 ? settings.secondaryColor : settings.primaryColor;
+    updateCursor(event);
+    drawing.value = true;
+    lastPoint = getPointerPosition(event);
+    smoothPoint = { ...lastPoint };
+  };
+
+  const moveStroke = (event) => {
+    if (!drawing.value) return;
+    const rawPoint = getPointerPosition(event);
+    const smoothing = settings.smoothingEnabled ? 0.95 : 0;
+    const alpha = 1 - smoothing;
+    smoothPoint = {
+      x: smoothPoint.x + (rawPoint.x - smoothPoint.x) * alpha,
+      y: smoothPoint.y + (rawPoint.y - smoothPoint.y) * alpha,
+    };
+    drawSegment(lastPoint, smoothPoint);
+    lastPoint = smoothPoint;
+  };
+
+  const handlePointerMove = (event) => {
+    updateCursor(event);
+    moveStroke(event);
+  };
+
+  const endStroke = () => {
+    if (!drawing.value) return;
+    drawing.value = false;
+    lastPoint = null;
+    smoothPoint = null;
+    saveState();
+  };
+
+  const handlePointerLeave = () => {
+    cursor.visible = false;
+    endStroke();
+  };
+
+  const saveState = () => {
+    const ctx = getCanvasContext();
+    if (!ctx) return;
+    const snapshot = ctx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    undoStack.value.push(snapshot);
+    if (undoStack.value.length > UNDO_LIMIT) {
+      undoStack.value.shift();
+    }
+    redoStack.value = [];
+  };
+
+  const undo = () => {
+    const ctx = getCanvasContext();
+    if (!ctx || undoStack.value.length === 0) return;
+    const current = undoStack.value.pop();
+    redoStack.value.push(current);
+    const previous = undoStack.value[undoStack.value.length - 1];
+    if (previous) {
+      ctx.putImageData(previous, 0, 0);
+    } else {
+      ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    }
+  };
+
+  const redo = () => {
+    const ctx = getCanvasContext();
+    if (!ctx || redoStack.value.length === 0) return;
+    const next = redoStack.value.pop();
+    undoStack.value.push(next);
+    ctx.putImageData(next, 0, 0);
+  };
+
+  const clearCanvas = () => {
+    const ctx = getCanvasContext();
+    if (!ctx) return;
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    saveState();
+  };
+
+  const exportPng = () => {
+    const canvas = canvasRef.value;
+    if (!canvas) return;
+    let exportCanvas = canvas;
+    if (settings.exportBackground) {
+      exportCanvas = document.createElement('canvas');
+      exportCanvas.width = CANVAS_SIZE;
+      exportCanvas.height = CANVAS_SIZE;
+      const ctx = exportCanvas.getContext('2d');
+      ctx.fillStyle = toRgba(settings.backgroundColor, settings.backgroundOpacity);
+      ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      ctx.drawImage(canvas, 0, 0);
+    }
+    const link = document.createElement('a');
+    link.download = 'reflecta.png';
+    link.href = exportCanvas.toDataURL('image/png');
+    link.click();
+  };
+
+  const renderGuides = () => {
+    const canvas = guideRef.value;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+
+    const size = CANVAS_SIZE;
+    const center = size / 2;
+
+    if (settings.showSections && settings.sections > 1) {
+      const rotationOffset = (Number(settings.sectionRotation) * Math.PI) / 180;
+      ctx.strokeStyle = 'rgba(72, 224, 197, 0.18)';
+      ctx.beginPath();
+      for (let i = 0; i < settings.sections; i += 1) {
+        const angle = rotationOffset + (Math.PI * 2 * i) / settings.sections;
+        const x = center + Math.cos(angle) * center;
+        const y = center + Math.sin(angle) * center;
+        ctx.moveTo(center, center);
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    }
+
+    if (!settings.showGuides || settings.guide === 'none') {
+      ctx.restore();
+      return;
+    }
+
+    const guideRotation = (Number(settings.guideRotation) * Math.PI) / 180;
+
+    if (settings.guide === 'grid-2') {
+      ctx.beginPath();
+      const half = size / 2;
+      const points = [
+        { x: half, y: 0 },
+        { x: half, y: size },
+        { x: 0, y: half },
+        { x: size, y: half },
+      ];
+      const r0 = rotatePoint(points[0], guideRotation, { x: half, y: half });
+      const r1 = rotatePoint(points[1], guideRotation, { x: half, y: half });
+      const r2 = rotatePoint(points[2], guideRotation, { x: half, y: half });
+      const r3 = rotatePoint(points[3], guideRotation, { x: half, y: half });
+      ctx.moveTo(r0.x, r0.y);
+      ctx.lineTo(r1.x, r1.y);
+      ctx.moveTo(r2.x, r2.y);
+      ctx.lineTo(r3.x, r3.y);
+      ctx.stroke();
+    }
+
+    if (settings.guide === 'grid-3') {
+      ctx.beginPath();
+      const one = size / 3;
+      const two = (size * 2) / 3;
+      const centerPoint = { x: center, y: center };
+      const lines = [
+        [{ x: one, y: 0 }, { x: one, y: size }],
+        [{ x: two, y: 0 }, { x: two, y: size }],
+        [{ x: 0, y: one }, { x: size, y: one }],
+        [{ x: 0, y: two }, { x: size, y: two }],
+      ];
+      lines.forEach(([a, b]) => {
+        const ra = rotatePoint(a, guideRotation, centerPoint);
+        const rb = rotatePoint(b, guideRotation, centerPoint);
+        ctx.moveTo(ra.x, ra.y);
+        ctx.lineTo(rb.x, rb.y);
+      });
+      ctx.stroke();
+    }
+
+    if (settings.guide === 'circles') {
+      const steps = 4;
+      for (let i = 1; i <= steps; i += 1) {
+        const radius = (center / steps) * i;
+        ctx.beginPath();
+        ctx.arc(center, center, radius, guideRotation, guideRotation + Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    if (settings.guide === 'spiral') {
+      const turns = 4;
+      const maxRadius = center * 0.9;
+      ctx.beginPath();
+      for (let t = 0; t <= turns * Math.PI * 2; t += 0.15) {
+        const radius = (maxRadius * t) / (turns * Math.PI * 2);
+        const x = center + Math.cos(t + guideRotation) * radius;
+        const y = center + Math.sin(t + guideRotation) * radius;
+        if (t === 0) {
+          ctx.moveTo(x, y);
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  };
+
+  onMounted(() => {
+    renderGuides();
+  });
+
+  watch(
+    settings,
+    () => {
+      renderGuides();
+    },
+    { deep: true },
+  );
+
+  return {
+    CANVAS_SIZE,
+    canvasRef,
+    guideRef,
+    cursor,
+    backgroundStyle,
+    startStroke,
+    handlePointerMove,
+    endStroke,
+    handlePointerLeave,
+    updateCursor,
+    undo,
+    redo,
+    clearCanvas,
+    exportPng,
+  };
+};

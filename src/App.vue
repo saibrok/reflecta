@@ -19,7 +19,7 @@ const settings = reactive({
   showGuides: true,
   brushSize: 6,
   opacity: 0.85,
-  smoothing: 0.25,
+  smoothingEnabled: false,
   primaryColor: '#ff7a59',
   secondaryColor: '#48e0c5',
   eraser: false,
@@ -129,7 +129,8 @@ const startStroke = (event) => {
 const moveStroke = (event) => {
   if (!drawing.value) return;
   const rawPoint = getPointerPosition(event);
-  const alpha = 1 - Number(settings.smoothing);
+  const smoothing = settings.smoothingEnabled ? 0.95 : 0;
+  const alpha = 1 - smoothing;
   smoothPoint = {
     x: smoothPoint.x + (rawPoint.x - smoothPoint.x) * alpha,
     y: smoothPoint.y + (rawPoint.y - smoothPoint.y) * alpha,
@@ -383,27 +384,7 @@ watch(
         </div>
 
         <div class="field">
-          <label>Opacity</label>
-          <input
-            v-model.number="settings.opacity"
-            class="ui-range"
-            type="range"
-            min="0.05"
-            max="1"
-            step="0.05"
-          />
-        </div>
-
-        <div class="field">
-          <label>Smoothing</label>
-          <input
-            v-model.number="settings.smoothing"
-            class="ui-range"
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-          />
+          <BaseToggle v-model="settings.smoothingEnabled">Smoothing</BaseToggle>
         </div>
 
         <div class="field">
@@ -424,6 +405,18 @@ watch(
               />
             </label>
           </div>
+        </div>
+
+        <div class="field">
+          <label>Opacity</label>
+          <input
+            v-model.number="settings.opacity"
+            class="ui-range"
+            type="range"
+            min="0.05"
+            max="1"
+            step="0.05"
+          />
         </div>
 
         <div class="field">

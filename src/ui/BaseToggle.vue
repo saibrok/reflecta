@@ -17,7 +17,7 @@ const onChange = (event) => {
     <span class="ui-toggle__track">
       <span class="ui-toggle__thumb"></span>
     </span>
-    <span class="ui-toggle__label"><slot /></span>
+    <span v-if="$slots.default" class="ui-toggle__label"><slot /></span>
   </label>
 </template>
 

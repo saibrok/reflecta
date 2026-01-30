@@ -11,6 +11,7 @@ const {
   setGuideEl,
   setGhostEl,
   cursor,
+  snapInfo,
   backgroundStyle,
   startStroke,
   handlePointerMove,
@@ -37,6 +38,7 @@ const {
       :on-canvas-ready="setCanvasEl"
       :on-guide-ready="setGuideEl"
       :on-ghost-ready="setGhostEl"
+      :snap-info="snapInfo"
       :cursor="cursor"
       :background-style="backgroundStyle"
       :canvas-size="CANVAS_SIZE"

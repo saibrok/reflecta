@@ -45,6 +45,11 @@ export const useDrawing = (settings) => {
     sizePx: settings.brushSize,
     visible: false,
   });
+  const snapInfo = reactive({
+    active: true,
+    mode: 'none',
+    angleDeg: 0,
+  });
 
   let lastPoint = null;
   let smoothPoint = null;
@@ -158,6 +163,42 @@ export const useDrawing = (settings) => {
     };
   };
 
+  const snapToSections = (from, to) => {
+    const count = Math.max(1, Number(settings.sections));
+    if (count <= 1) return { ...to };
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) return { ...to };
+    const angle = Math.atan2(dy, dx);
+    const step = (Math.PI * 2) / count;
+    const base = (Number(settings.sectionRotation) * Math.PI) / 180;
+    const snapped = Math.round((angle - base) / step) * step + base;
+    return {
+      x: from.x + Math.cos(snapped) * distance,
+      y: from.y + Math.sin(snapped) * distance,
+    };
+  };
+
+  const updateSnapIndicator = (event) => {
+    const isCtrl = event.ctrlKey || event.metaKey;
+    const isShift = event.shiftKey;
+    if (isShift && isCtrl) {
+      snapInfo.mode = '45';
+      snapInfo.angleDeg = 45;
+    } else if (isShift) {
+      snapInfo.mode = 'free';
+      snapInfo.angleDeg = 0;
+    } else if (isCtrl) {
+      const count = Math.max(1, Number(settings.sections));
+      snapInfo.mode = 'sections';
+      snapInfo.angleDeg = count > 0 ? 360 / count : 0;
+    } else {
+      snapInfo.mode = 'none';
+      snapInfo.angleDeg = 0;
+    }
+  };
+
   const updateCursor = (event) => {
     const canvas = canvasRef.value;
     if (!canvas) return;
@@ -186,8 +227,21 @@ export const useDrawing = (settings) => {
     if (event.shiftKey && startPoint) {
       shiftActive = true;
       const rawPoint = getPointerPosition(event);
-      const snap = event.ctrlKey || event.metaKey;
-      shiftPoint = snap ? snapTo45(startPoint, rawPoint) : rawPoint;
+      const snap45 = event.ctrlKey || event.metaKey;
+      if (snap45) {
+        shiftPoint = snapTo45(startPoint, rawPoint);
+      } else {
+        shiftPoint = rawPoint;
+      }
+      updateSnapIndicator(event);
+      drawGhostSegment(startPoint, shiftPoint);
+      return;
+    }
+    if ((event.ctrlKey || event.metaKey) && startPoint) {
+      shiftActive = true;
+      const rawPoint = getPointerPosition(event);
+      shiftPoint = snapToSections(startPoint, rawPoint);
+      updateSnapIndicator(event);
       drawGhostSegment(startPoint, shiftPoint);
       return;
     }
@@ -195,6 +249,7 @@ export const useDrawing = (settings) => {
       shiftActive = false;
       shiftPoint = null;
       clearGhost();
+      updateSnapIndicator(event);
     }
     const rawPoint = getPointerPosition(event);
     const smoothing = settings.smoothingEnabled ? 0.95 : 0;
@@ -224,12 +279,14 @@ export const useDrawing = (settings) => {
     startPoint = null;
     shiftPoint = null;
     shiftActive = false;
+    updateSnapIndicator({ ctrlKey: false, metaKey: false, shiftKey: false });
     saveState();
   };
 
   const handlePointerLeave = () => {
     cursor.visible = false;
     clearGhost();
+    updateSnapIndicator({ ctrlKey: false, metaKey: false, shiftKey: false });
     endStroke();
   };
 
@@ -439,20 +496,29 @@ export const useDrawing = (settings) => {
       event.preventDefault();
       redo();
     }
+    updateSnapIndicator(event);
+  };
+
+  const handleKeyup = (event) => {
+    if (isEditableTarget(event.target)) return;
+    updateSnapIndicator(event);
   };
 
   onMounted(() => {
     window.addEventListener('keydown', handleKeydown);
+    window.addEventListener('keyup', handleKeyup);
   });
 
   onUnmounted(() => {
     window.removeEventListener('keydown', handleKeydown);
+    window.removeEventListener('keyup', handleKeyup);
   });
 
   watch(
     settings,
     () => {
       renderGuides();
+      updateSnapIndicator({ ctrlKey: false, metaKey: false, shiftKey: false });
     },
     { deep: true },
   );
@@ -469,6 +535,7 @@ export const useDrawing = (settings) => {
       ghostRef.value = el;
     },
     cursor,
+    snapInfo,
     backgroundStyle,
     startStroke,
     handlePointerMove,

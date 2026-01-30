@@ -5,6 +5,7 @@ const props = defineProps({
   onCanvasReady: { type: Function, required: true },
   onGuideReady: { type: Function, required: true },
   onGhostReady: { type: Function, required: true },
+  snapInfo: { type: Object, required: true },
   cursor: { type: Object, required: true },
   backgroundStyle: { type: Object, required: true },
   canvasSize: { type: Number, required: true },
@@ -28,9 +29,16 @@ onMounted(() => {
 
 <template>
   <section class="panel panel-canvas">
-    <div class="panel-header">
-      <h2>Canvas</h2>
-      <p>Fixed square, transparent background.</p>
+    <div class="panel-header panel-header--canvas">
+      <div>
+        <h2>Canvas</h2>
+        <p>Fixed square, transparent background.</p>
+      </div>
+      <div class="snap-indicator">
+        <span class="snap-label">Snap</span>
+        <span class="snap-mode">{{ snapInfo.mode }}</span>
+        <span class="snap-angle">{{ Math.round(snapInfo.angleDeg) }}°</span>
+      </div>
     </div>
     <div
       class="canvas-wrap"

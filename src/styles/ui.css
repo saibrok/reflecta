@@ -24,9 +24,49 @@
   font-size: 28px;
 }
 
+.panel-header--canvas {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-header--canvas p {
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .panel-header p {
   color: var(--muted);
   font-size: 14px;
+}
+
+.snap-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+  color: var(--text);
+}
+
+.snap-label {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.snap-mode {
+  font-weight: 600;
+  color: var(--accent-2);
+}
+
+.snap-angle {
+  font-weight: 600;
 }
 
 .stack {

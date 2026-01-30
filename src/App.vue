@@ -1,9 +1,267 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import BaseButton from './ui/BaseButton.vue'
 import BaseSelect from './ui/BaseSelect.vue'
 
-const grid = ref('none')
+const CANVAS_SIZE = 900
+const SETTINGS_KEY = 'reflecta:settings'
+
+const canvasRef = ref(null)
+const guideRef = ref(null)
+
+const settings = reactive({
+  sections: 6,
+  brushSize: 6,
+  opacity: 0.85,
+  smoothing: 0.25,
+  primaryColor: '#ff7a59',
+  secondaryColor: '#48e0c5',
+  eraser: false,
+  undoLimit: 30,
+  guide: 'none',
+})
+
+const undoStack = ref([])
+const redoStack = ref([])
+
+const drawing = ref(false)
+const activeColor = ref(settings.primaryColor)
+let lastPoint = null
+let smoothPoint = null
+
+const loadSettings = () => {
+  const stored = localStorage.getItem(SETTINGS_KEY)
+  if (!stored) return
+  try {
+    const parsed = JSON.parse(stored)
+    Object.assign(settings, parsed)
+  } catch (error) {
+    console.warn('Reflecta settings load failed', error)
+  }
+}
+
+const saveSettings = () => {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+}
+
+const getCanvasContext = () => {
+  const canvas = canvasRef.value
+  if (!canvas) return null
+  return canvas.getContext('2d')
+}
+
+const rotatePoint = (point, angle, center) => {
+  const dx = point.x - center.x
+  const dy = point.y - center.y
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return {
+    x: center.x + dx * cos - dy * sin,
+    y: center.y + dx * sin + dy * cos,
+  }
+}
+
+const drawSegment = (from, to) => {
+  const ctx = getCanvasContext()
+  if (!ctx) return
+
+  const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 }
+  const count = Math.max(1, Number(settings.sections))
+
+  ctx.save()
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = Number(settings.brushSize)
+  ctx.globalAlpha = Number(settings.opacity)
+
+  if (settings.eraser) {
+    ctx.globalCompositeOperation = 'destination-out'
+  } else {
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.strokeStyle = activeColor.value
+  }
+
+  for (let i = 0; i < count; i += 1) {
+    const angle = (Math.PI * 2 * i) / count
+    const start = rotatePoint(from, angle, center)
+    const end = rotatePoint(to, angle, center)
+    ctx.beginPath()
+    ctx.moveTo(start.x, start.y)
+    ctx.lineTo(end.x, end.y)
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
+const getPointerPosition = (event) => {
+  const canvas = canvasRef.value
+  const rect = canvas.getBoundingClientRect()
+  const scale = canvas.width / rect.width
+  return {
+    x: (event.clientX - rect.left) * scale,
+    y: (event.clientY - rect.top) * scale,
+  }
+}
+
+const startStroke = (event) => {
+  if (event.button === 2) {
+    activeColor.value = settings.secondaryColor
+  } else {
+    activeColor.value = settings.primaryColor
+  }
+  drawing.value = true
+  lastPoint = getPointerPosition(event)
+  smoothPoint = { ...lastPoint }
+}
+
+const moveStroke = (event) => {
+  if (!drawing.value) return
+  const rawPoint = getPointerPosition(event)
+  const alpha = 1 - Number(settings.smoothing)
+  smoothPoint = {
+    x: smoothPoint.x + (rawPoint.x - smoothPoint.x) * alpha,
+    y: smoothPoint.y + (rawPoint.y - smoothPoint.y) * alpha,
+  }
+  drawSegment(lastPoint, smoothPoint)
+  lastPoint = smoothPoint
+}
+
+const endStroke = () => {
+  if (!drawing.value) return
+  drawing.value = false
+  lastPoint = null
+  smoothPoint = null
+  saveState()
+}
+
+const saveState = () => {
+  const ctx = getCanvasContext()
+  if (!ctx) return
+  const snapshot = ctx.getImageData(0, 0, CANVAS_SIZE, CANVAS_SIZE)
+  undoStack.value.push(snapshot)
+  if (undoStack.value.length > settings.undoLimit) {
+    undoStack.value.shift()
+  }
+  redoStack.value = []
+}
+
+const undo = () => {
+  const ctx = getCanvasContext()
+  if (!ctx || undoStack.value.length === 0) return
+  const current = undoStack.value.pop()
+  redoStack.value.push(current)
+  const previous = undoStack.value[undoStack.value.length - 1]
+  if (previous) {
+    ctx.putImageData(previous, 0, 0)
+  } else {
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE)
+  }
+}
+
+const redo = () => {
+  const ctx = getCanvasContext()
+  if (!ctx || redoStack.value.length === 0) return
+  const next = redoStack.value.pop()
+  undoStack.value.push(next)
+  ctx.putImageData(next, 0, 0)
+}
+
+const clearCanvas = () => {
+  const ctx = getCanvasContext()
+  if (!ctx) return
+  ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE)
+  saveState()
+}
+
+const exportPng = () => {
+  const canvas = canvasRef.value
+  if (!canvas) return
+  const link = document.createElement('a')
+  link.download = 'reflecta.png'
+  link.href = canvas.toDataURL('image/png')
+  link.click()
+}
+
+const renderGuides = () => {
+  const canvas = guideRef.value
+  if (!canvas) return
+  const ctx = canvas.getContext('2d')
+  ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE)
+  if (settings.guide === 'none') return
+
+  ctx.save()
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)'
+  ctx.lineWidth = 1
+
+  const size = CANVAS_SIZE
+  if (settings.guide === 'grid-2') {
+    ctx.beginPath()
+    ctx.moveTo(size / 2, 0)
+    ctx.lineTo(size / 2, size)
+    ctx.moveTo(0, size / 2)
+    ctx.lineTo(size, size / 2)
+    ctx.stroke()
+  }
+
+  if (settings.guide === 'grid-3') {
+    ctx.beginPath()
+    ctx.moveTo(size / 3, 0)
+    ctx.lineTo(size / 3, size)
+    ctx.moveTo((size * 2) / 3, 0)
+    ctx.lineTo((size * 2) / 3, size)
+    ctx.moveTo(0, size / 3)
+    ctx.lineTo(size, size / 3)
+    ctx.moveTo(0, (size * 2) / 3)
+    ctx.lineTo(size, (size * 2) / 3)
+    ctx.stroke()
+  }
+
+  if (settings.guide === 'circles') {
+    const center = size / 2
+    const steps = 4
+    for (let i = 1; i <= steps; i += 1) {
+      const radius = (center / steps) * i
+      ctx.beginPath()
+      ctx.arc(center, center, radius, 0, Math.PI * 2)
+      ctx.stroke()
+    }
+  }
+
+  if (settings.guide === 'spiral') {
+    const center = size / 2
+    const turns = 4
+    const maxRadius = center * 0.9
+    ctx.beginPath()
+    for (let t = 0; t <= turns * Math.PI * 2; t += 0.15) {
+      const radius = (maxRadius * t) / (turns * Math.PI * 2)
+      const x = center + Math.cos(t) * radius
+      const y = center + Math.sin(t) * radius
+      if (t === 0) {
+        ctx.moveTo(x, y)
+      } else {
+        ctx.lineTo(x, y)
+      }
+    }
+    ctx.stroke()
+  }
+
+  ctx.restore()
+}
+
+onMounted(() => {
+  loadSettings()
+  renderGuides()
+})
+
+watch(
+  settings,
+  () => {
+    saveSettings()
+    renderGuides()
+  },
+  { deep: true },
+)
 </script>
 
 <template>
@@ -16,8 +274,83 @@ const grid = ref('none')
 
       <div class="stack">
         <div class="field">
+          <label>Sections</label>
+          <input
+            v-model.number="settings.sections"
+            class="ui-input"
+            type="number"
+            min="1"
+            max="24"
+          />
+          <p class="hint">Any integer, odd or even.</p>
+        </div>
+
+        <div class="field">
+          <label>Brush size</label>
+          <input
+            v-model.number="settings.brushSize"
+            class="ui-range"
+            type="range"
+            min="1"
+            max="60"
+            step="1"
+          />
+        </div>
+
+        <div class="field">
+          <label>Opacity</label>
+          <input
+            v-model.number="settings.opacity"
+            class="ui-range"
+            type="range"
+            min="0.05"
+            max="1"
+            step="0.05"
+          />
+        </div>
+
+        <div class="field">
+          <label>Smoothing</label>
+          <input
+            v-model.number="settings.smoothing"
+            class="ui-range"
+            type="range"
+            min="0"
+            max="0.9"
+            step="0.05"
+          />
+        </div>
+
+        <div class="field">
+          <label>Undo limit</label>
+          <input
+            v-model.number="settings.undoLimit"
+            class="ui-range"
+            type="range"
+            min="10"
+            max="100"
+            step="5"
+          />
+          <p class="hint">{{ settings.undoLimit }} steps</p>
+        </div>
+
+        <div class="field">
+          <label>Colors</label>
+          <div class="color-row">
+            <label class="color-swatch">
+              <span>LMB</span>
+              <input v-model="settings.primaryColor" type="color" />
+            </label>
+            <label class="color-swatch">
+              <span>RMB</span>
+              <input v-model="settings.secondaryColor" type="color" />
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
           <label>Guides</label>
-          <BaseSelect v-model="grid">
+          <BaseSelect v-model="settings.guide">
             <option value="none">None</option>
             <option value="grid-2">Grid 2x2</option>
             <option value="grid-3">Grid 3x3</option>
@@ -28,21 +361,54 @@ const grid = ref('none')
         </div>
 
         <div class="field">
+          <label>Tools</label>
+          <div class="tool-row">
+            <BaseButton
+              :variant="settings.eraser ? 'primary' : 'ghost'"
+              size="sm"
+              @click="settings.eraser = !settings.eraser"
+            >
+              {{ settings.eraser ? 'Eraser on' : 'Eraser off' }}
+            </BaseButton>
+          </div>
+        </div>
+
+        <div class="field">
           <label>Actions</label>
-          <div class="stack">
-            <BaseButton>Export PNG</BaseButton>
-            <BaseButton variant="ghost">Clear</BaseButton>
+          <div class="actions-row">
+            <BaseButton size="sm" variant="ghost" @click="undo">Undo</BaseButton>
+            <BaseButton size="sm" variant="ghost" @click="redo">Redo</BaseButton>
+            <BaseButton size="sm" variant="ghost" @click="clearCanvas">Clear</BaseButton>
+            <BaseButton size="sm" @click="exportPng">Export PNG</BaseButton>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel panel-canvas">
       <div class="panel-header">
         <h2>Canvas</h2>
         <p>Fixed square, transparent background.</p>
       </div>
-      <div class="hint">Canvas implementation is next.</div>
+      <div class="canvas-wrap" @contextmenu.prevent>
+        <canvas
+          ref="canvasRef"
+          class="draw-canvas"
+          :width="CANVAS_SIZE"
+          :height="CANVAS_SIZE"
+          @pointerdown="startStroke"
+          @pointermove="moveStroke"
+          @pointerup="endStroke"
+          @pointerleave="endStroke"
+          @pointercancel="endStroke"
+        ></canvas>
+        <canvas
+          ref="guideRef"
+          class="guide-canvas"
+          :width="CANVAS_SIZE"
+          :height="CANVAS_SIZE"
+        ></canvas>
+      </div>
     </section>
   </div>
 </template>

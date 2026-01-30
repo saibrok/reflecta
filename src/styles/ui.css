@@ -136,6 +136,7 @@
   border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.02);
   overflow: hidden;
+  cursor: none;
 }
 
 .draw-canvas,
@@ -147,6 +148,15 @@
 }
 
 .guide-canvas {
+  pointer-events: none;
+}
+
+.brush-cursor {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 

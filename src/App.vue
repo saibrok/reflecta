@@ -11,6 +11,8 @@ const guideRef = ref(null)
 
 const settings = reactive({
   sections: 6,
+  sectionRotation: 0,
+  guideRotation: 0,
   brushSize: 6,
   opacity: 0.85,
   smoothing: 0.25,
@@ -26,6 +28,12 @@ const redoStack = ref([])
 
 const drawing = ref(false)
 const activeColor = ref(settings.primaryColor)
+const cursor = reactive({
+  xPercent: 50,
+  yPercent: 50,
+  sizePx: settings.brushSize,
+  visible: false,
+})
 let lastPoint = null
 let smoothPoint = null
 
@@ -67,7 +75,6 @@ const drawSegment = (from, to) => {
 
   const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 }
   const count = Math.max(1, Number(settings.sections))
-
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -110,6 +117,7 @@ const startStroke = (event) => {
   } else {
     activeColor.value = settings.primaryColor
   }
+  updateCursor(event)
   drawing.value = true
   lastPoint = getPointerPosition(event)
   smoothPoint = { ...lastPoint }
@@ -125,6 +133,28 @@ const moveStroke = (event) => {
   }
   drawSegment(lastPoint, smoothPoint)
   lastPoint = smoothPoint
+}
+
+const updateCursor = (event) => {
+  const canvas = canvasRef.value
+  if (!canvas) return
+  const pos = getPointerPosition(event)
+  const rect = canvas.getBoundingClientRect()
+  const scale = rect.width / CANVAS_SIZE
+  cursor.xPercent = (pos.x / CANVAS_SIZE) * 100
+  cursor.yPercent = (pos.y / CANVAS_SIZE) * 100
+  cursor.sizePx = Math.max(2, Number(settings.brushSize) * scale)
+  cursor.visible = true
+}
+
+const handlePointerMove = (event) => {
+  updateCursor(event)
+  moveStroke(event)
+}
+
+const handlePointerLeave = () => {
+  cursor.visible = false
+  endStroke()
 }
 
 const endStroke = () => {
@@ -188,55 +218,94 @@ const renderGuides = () => {
   if (!canvas) return
   const ctx = canvas.getContext('2d')
   ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE)
-  if (settings.guide === 'none') return
 
   ctx.save()
   ctx.strokeStyle = 'rgba(255,255,255,0.12)'
   ctx.lineWidth = 1
 
   const size = CANVAS_SIZE
+  const center = size / 2
+
+  if (settings.sections > 1) {
+    const rotationOffset = (Number(settings.sectionRotation) * Math.PI) / 180
+    ctx.strokeStyle = 'rgba(72, 224, 197, 0.18)'
+    ctx.beginPath()
+    for (let i = 0; i < settings.sections; i += 1) {
+      const angle = rotationOffset + (Math.PI * 2 * i) / settings.sections
+      const x = center + Math.cos(angle) * center
+      const y = center + Math.sin(angle) * center
+      ctx.moveTo(center, center)
+      ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'
+  }
+
+  if (settings.guide === 'none') {
+    ctx.restore()
+    return
+  }
+
+  const guideRotation = (Number(settings.guideRotation) * Math.PI) / 180
+
   if (settings.guide === 'grid-2') {
     ctx.beginPath()
-    ctx.moveTo(size / 2, 0)
-    ctx.lineTo(size / 2, size)
-    ctx.moveTo(0, size / 2)
-    ctx.lineTo(size, size / 2)
+    const half = size / 2
+    const points = [
+      { x: half, y: 0 },
+      { x: half, y: size },
+      { x: 0, y: half },
+      { x: size, y: half },
+    ]
+    const r0 = rotatePoint(points[0], guideRotation, { x: half, y: half })
+    const r1 = rotatePoint(points[1], guideRotation, { x: half, y: half })
+    const r2 = rotatePoint(points[2], guideRotation, { x: half, y: half })
+    const r3 = rotatePoint(points[3], guideRotation, { x: half, y: half })
+    ctx.moveTo(r0.x, r0.y)
+    ctx.lineTo(r1.x, r1.y)
+    ctx.moveTo(r2.x, r2.y)
+    ctx.lineTo(r3.x, r3.y)
     ctx.stroke()
   }
 
   if (settings.guide === 'grid-3') {
     ctx.beginPath()
-    ctx.moveTo(size / 3, 0)
-    ctx.lineTo(size / 3, size)
-    ctx.moveTo((size * 2) / 3, 0)
-    ctx.lineTo((size * 2) / 3, size)
-    ctx.moveTo(0, size / 3)
-    ctx.lineTo(size, size / 3)
-    ctx.moveTo(0, (size * 2) / 3)
-    ctx.lineTo(size, (size * 2) / 3)
+    const one = size / 3
+    const two = (size * 2) / 3
+    const centerPoint = { x: center, y: center }
+    const lines = [
+      [{ x: one, y: 0 }, { x: one, y: size }],
+      [{ x: two, y: 0 }, { x: two, y: size }],
+      [{ x: 0, y: one }, { x: size, y: one }],
+      [{ x: 0, y: two }, { x: size, y: two }],
+    ]
+    lines.forEach(([a, b]) => {
+      const ra = rotatePoint(a, guideRotation, centerPoint)
+      const rb = rotatePoint(b, guideRotation, centerPoint)
+      ctx.moveTo(ra.x, ra.y)
+      ctx.lineTo(rb.x, rb.y)
+    })
     ctx.stroke()
   }
 
   if (settings.guide === 'circles') {
-    const center = size / 2
     const steps = 4
     for (let i = 1; i <= steps; i += 1) {
       const radius = (center / steps) * i
       ctx.beginPath()
-      ctx.arc(center, center, radius, 0, Math.PI * 2)
+      ctx.arc(center, center, radius, guideRotation, guideRotation + Math.PI * 2)
       ctx.stroke()
     }
   }
 
   if (settings.guide === 'spiral') {
-    const center = size / 2
     const turns = 4
     const maxRadius = center * 0.9
     ctx.beginPath()
     for (let t = 0; t <= turns * Math.PI * 2; t += 0.15) {
       const radius = (maxRadius * t) / (turns * Math.PI * 2)
-      const x = center + Math.cos(t) * radius
-      const y = center + Math.sin(t) * radius
+      const x = center + Math.cos(t + guideRotation) * radius
+      const y = center + Math.sin(t + guideRotation) * radius
       if (t === 0) {
         ctx.moveTo(x, y)
       } else {
@@ -286,6 +355,19 @@ watch(
         </div>
 
         <div class="field">
+          <label>Section rotation</label>
+          <input
+            v-model.number="settings.sectionRotation"
+            class="ui-range"
+            type="range"
+            min="0"
+            max="360"
+            step="1"
+          />
+          <p class="hint">{{ settings.sectionRotation }}°</p>
+        </div>
+
+        <div class="field">
           <label>Brush size</label>
           <input
             v-model.number="settings.brushSize"
@@ -295,6 +377,7 @@ watch(
             max="60"
             step="1"
           />
+          <p class="hint">{{ settings.brushSize }} px</p>
         </div>
 
         <div class="field">
@@ -361,6 +444,19 @@ watch(
         </div>
 
         <div class="field">
+          <label>Guide rotation</label>
+          <input
+            v-model.number="settings.guideRotation"
+            class="ui-range"
+            type="range"
+            min="0"
+            max="360"
+            step="1"
+          />
+          <p class="hint">{{ settings.guideRotation }}°</p>
+        </div>
+
+        <div class="field">
           <label>Tools</label>
           <div class="tool-row">
             <BaseButton
@@ -397,10 +493,11 @@ watch(
           :width="CANVAS_SIZE"
           :height="CANVAS_SIZE"
           @pointerdown="startStroke"
-          @pointermove="moveStroke"
+          @pointermove="handlePointerMove"
           @pointerup="endStroke"
-          @pointerleave="endStroke"
-          @pointercancel="endStroke"
+          @pointerleave="handlePointerLeave"
+          @pointercancel="handlePointerLeave"
+          @pointerenter="updateCursor"
         ></canvas>
         <canvas
           ref="guideRef"
@@ -408,6 +505,16 @@ watch(
           :width="CANVAS_SIZE"
           :height="CANVAS_SIZE"
         ></canvas>
+        <div
+          v-if="cursor.visible"
+          class="brush-cursor"
+          :style="{
+            left: `${cursor.xPercent}%`,
+            top: `${cursor.yPercent}%`,
+            width: `${cursor.sizePx}px`,
+            height: `${cursor.sizePx}px`,
+          }"
+        ></div>
       </div>
     </section>
   </div>

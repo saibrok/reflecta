@@ -112,6 +112,11 @@
   cursor: pointer;
 }
 
+.toggle-list {
+  display: grid;
+  gap: 10px;
+}
+
 .tool-row,
 .actions-row {
   display: grid;

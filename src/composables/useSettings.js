@@ -9,6 +9,7 @@ export const useSettings = () => {
     showSections: true,
     mirrorForTwo: false,
     mirrorAxis: 'leftRight',
+    mirrorForFour: false,
     guideRotation: 0,
     showGuides: true,
     brushSize: 6,

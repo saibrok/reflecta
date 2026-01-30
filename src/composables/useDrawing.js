@@ -55,6 +55,16 @@ const getMirrorAxisAngle = (settings) =>
 const getMirrorLineAngle = (settings) =>
   settings.mirrorAxis === 'topBottom' ? 0 : Math.PI / 2;
 
+const getSnapBaseAngle = (settings) => {
+  if (settings.sections === 2 && settings.mirrorForTwo) {
+    return getMirrorLineAngle(settings);
+  }
+  if (settings.sections === 4 && settings.mirrorForFour) {
+    return 0;
+  }
+  return (getSectionRotation(settings) * Math.PI) / 180;
+};
+
 export const useDrawing = (settings) => {
   const canvasRef = ref(null);
   const guideRef = ref(null);
@@ -114,7 +124,9 @@ export const useDrawing = (settings) => {
 
     const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
     const count = Math.max(1, Number(settings.sections));
-    const useMirror = count === 2 && settings.mirrorForTwo;
+    const useMirrorTwo = count === 2 && settings.mirrorForTwo;
+    const useMirrorFour = count === 4 && settings.mirrorForFour;
+    const useMirror = useMirrorTwo || useMirrorFour;
     const axisAngle = useMirror
       ? getMirrorAxisAngle(settings)
       : (getSectionRotation(settings) * Math.PI) / 180;
@@ -132,7 +144,33 @@ export const useDrawing = (settings) => {
       ctx.strokeStyle = activeColor.value;
     }
 
-    if (useMirror) {
+    if (useMirrorFour) {
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      const mirrorVStart = reflectPointAcrossAxis(from, 0, center);
+      const mirrorVEnd = reflectPointAcrossAxis(to, 0, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorVStart.x, mirrorVStart.y);
+      ctx.lineTo(mirrorVEnd.x, mirrorVEnd.y);
+      ctx.stroke();
+
+      const mirrorHStart = reflectPointAcrossAxis(from, Math.PI / 2, center);
+      const mirrorHEnd = reflectPointAcrossAxis(to, Math.PI / 2, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorHStart.x, mirrorHStart.y);
+      ctx.lineTo(mirrorHEnd.x, mirrorHEnd.y);
+      ctx.stroke();
+
+      const mirrorBothStart = reflectPointAcrossAxis(mirrorVStart, Math.PI / 2, center);
+      const mirrorBothEnd = reflectPointAcrossAxis(mirrorVEnd, Math.PI / 2, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorBothStart.x, mirrorBothStart.y);
+      ctx.lineTo(mirrorBothEnd.x, mirrorBothEnd.y);
+      ctx.stroke();
+    } else if (useMirrorTwo) {
       ctx.beginPath();
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
@@ -166,7 +204,9 @@ export const useDrawing = (settings) => {
 
     const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
     const count = Math.max(1, Number(settings.sections));
-    const useMirror = count === 2 && settings.mirrorForTwo;
+    const useMirrorTwo = count === 2 && settings.mirrorForTwo;
+    const useMirrorFour = count === 4 && settings.mirrorForFour;
+    const useMirror = useMirrorTwo || useMirrorFour;
     const axisAngle = useMirror
       ? getMirrorAxisAngle(settings)
       : (getSectionRotation(settings) * Math.PI) / 180;
@@ -178,7 +218,33 @@ export const useDrawing = (settings) => {
     ctx.globalAlpha = 0.6;
     ctx.strokeStyle = settings.eraser ? 'rgba(255,255,255,0.6)' : toRgba(activeColor.value, 0.6);
 
-    if (useMirror) {
+    if (useMirrorFour) {
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+
+      const mirrorVStart = reflectPointAcrossAxis(from, 0, center);
+      const mirrorVEnd = reflectPointAcrossAxis(to, 0, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorVStart.x, mirrorVStart.y);
+      ctx.lineTo(mirrorVEnd.x, mirrorVEnd.y);
+      ctx.stroke();
+
+      const mirrorHStart = reflectPointAcrossAxis(from, Math.PI / 2, center);
+      const mirrorHEnd = reflectPointAcrossAxis(to, Math.PI / 2, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorHStart.x, mirrorHStart.y);
+      ctx.lineTo(mirrorHEnd.x, mirrorHEnd.y);
+      ctx.stroke();
+
+      const mirrorBothStart = reflectPointAcrossAxis(mirrorVStart, Math.PI / 2, center);
+      const mirrorBothEnd = reflectPointAcrossAxis(mirrorVEnd, Math.PI / 2, center);
+      ctx.beginPath();
+      ctx.moveTo(mirrorBothStart.x, mirrorBothStart.y);
+      ctx.lineTo(mirrorBothEnd.x, mirrorBothEnd.y);
+      ctx.stroke();
+    } else if (useMirrorTwo) {
       ctx.beginPath();
       ctx.moveTo(from.x, from.y);
       ctx.lineTo(to.x, to.y);
@@ -233,9 +299,7 @@ export const useDrawing = (settings) => {
     if (distance === 0) return { ...to };
     const angle = Math.atan2(dy, dx);
     const step = (Math.PI * 2) / count;
-    const base = settings.sections === 2 && settings.mirrorForTwo
-      ? getMirrorLineAngle(settings)
-      : (getSectionRotation(settings) * Math.PI) / 180;
+    const base = getSnapBaseAngle(settings);
     const snapped = Math.round((angle - base) / step) * step + base;
     return {
       x: from.x + Math.cos(snapped) * distance,
@@ -252,9 +316,7 @@ export const useDrawing = (settings) => {
     const distance = Math.hypot(dx, dy);
     if (distance === 0) return { ...point };
     const angle = Math.atan2(dy, dx);
-    const base = settings.sections === 2 && settings.mirrorForTwo
-      ? getMirrorLineAngle(settings)
-      : (getSectionRotation(settings) * Math.PI) / 180;
+    const base = getSnapBaseAngle(settings);
     const step = (Math.PI * 2) / count;
     const snapped = Math.round((angle - base) / step) * step + base;
     return {
@@ -502,13 +564,20 @@ export const useDrawing = (settings) => {
     const center = size / 2;
 
     if (settings.showSections && settings.sections > 1) {
-      const useMirror = settings.sections === 2 && settings.mirrorForTwo;
+      const useMirrorTwo = settings.sections === 2 && settings.mirrorForTwo;
+      const useMirrorFour = settings.sections === 4 && settings.mirrorForFour;
+      const useMirror = useMirrorTwo || useMirrorFour;
       const rotationOffset = useMirror
         ? getMirrorLineAngle(settings)
         : (getSectionRotation(settings) * Math.PI) / 180;
       ctx.strokeStyle = 'rgba(72, 224, 197, 0.18)';
       ctx.beginPath();
-      if (useMirror) {
+      if (useMirrorFour) {
+        ctx.moveTo(center, 0);
+        ctx.lineTo(center, size);
+        ctx.moveTo(0, center);
+        ctx.lineTo(size, center);
+      } else if (useMirrorTwo) {
         if (settings.mirrorAxis === 'leftRight') {
           ctx.moveTo(center, 0);
           ctx.lineTo(center, size);

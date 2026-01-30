@@ -51,6 +51,13 @@ defineProps({
         </BaseSelect>
       </div>
 
+      <div
+        v-if="settings.sections === 4"
+        class="field"
+      >
+        <BaseToggle v-model="settings.mirrorForFour">Mirror</BaseToggle>
+      </div>
+
       <div class="field">
         <label>
           <div class="brush-size-label">
@@ -120,7 +127,10 @@ defineProps({
       </div>
 
       <div
-        v-if="settings.showSections && !(settings.sections === 2 && settings.mirrorForTwo)"
+        v-if="settings.showSections && !(
+          (settings.sections === 2 && settings.mirrorForTwo) ||
+          (settings.sections === 4 && settings.mirrorForFour)
+        )"
         class="field"
       >
         <label>Section rotation</label>

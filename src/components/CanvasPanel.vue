@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue';
 const props = defineProps({
   onCanvasReady: { type: Function, required: true },
   onGuideReady: { type: Function, required: true },
+  onGhostReady: { type: Function, required: true },
   cursor: { type: Object, required: true },
   backgroundStyle: { type: Object, required: true },
   canvasSize: { type: Number, required: true },
@@ -16,10 +17,12 @@ const props = defineProps({
 
 const canvasEl = ref(null);
 const guideEl = ref(null);
+const ghostEl = ref(null);
 
 onMounted(() => {
   props.onCanvasReady(canvasEl.value);
   props.onGuideReady(guideEl.value);
+  props.onGhostReady(ghostEl.value);
 });
 </script>
 
@@ -52,6 +55,12 @@ onMounted(() => {
       <canvas
         ref="guideEl"
         class="guide-canvas"
+        :width="canvasSize"
+        :height="canvasSize"
+      ></canvas>
+      <canvas
+        ref="ghostEl"
+        class="ghost-canvas"
         :width="canvasSize"
         :height="canvasSize"
       ></canvas>

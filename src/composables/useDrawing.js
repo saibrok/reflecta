@@ -34,6 +34,7 @@ const rotatePoint = (point, angle, center) => {
 export const useDrawing = (settings) => {
   const canvasRef = ref(null);
   const guideRef = ref(null);
+  const ghostRef = ref(null);
   const undoStack = ref([]);
   const redoStack = ref([]);
   const drawing = ref(false);
@@ -47,6 +48,9 @@ export const useDrawing = (settings) => {
 
   let lastPoint = null;
   let smoothPoint = null;
+  let startPoint = null;
+  let shiftPoint = null;
+  let shiftActive = false;
 
   const backgroundStyle = computed(() => ({
     backgroundColor: toRgba(settings.backgroundColor, settings.backgroundOpacity),
@@ -56,6 +60,12 @@ export const useDrawing = (settings) => {
     const canvas = canvasRef.value;
     if (!canvas) return null;
     return canvas.getContext('2d', { willReadFrequently: true });
+  };
+
+  const getGhostContext = () => {
+    const canvas = ghostRef.value;
+    if (!canvas) return null;
+    return canvas.getContext('2d');
   };
 
   const getPointerPosition = (event) => {
@@ -101,6 +111,53 @@ export const useDrawing = (settings) => {
     ctx.restore();
   };
 
+  const drawGhostSegment = (from, to) => {
+    const ctx = getGhostContext();
+    if (!ctx) return;
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+
+    const center = { x: CANVAS_SIZE / 2, y: CANVAS_SIZE / 2 };
+    const count = Math.max(1, Number(settings.sections));
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Number(settings.brushSize);
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = settings.eraser ? 'rgba(255,255,255,0.6)' : toRgba(activeColor.value, 0.6);
+
+    for (let i = 0; i < count; i += 1) {
+      const angle = (Math.PI * 2 * i) / count;
+      const start = rotatePoint(from, angle, center);
+      const end = rotatePoint(to, angle, center);
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.lineTo(end.x, end.y);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  };
+
+  const clearGhost = () => {
+    const ctx = getGhostContext();
+    if (!ctx) return;
+    ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+  };
+
+  const snapTo45 = (from, to) => {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance === 0) return { ...to };
+    const angle = Math.atan2(dy, dx);
+    const snapped = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+    return {
+      x: from.x + Math.cos(snapped) * distance,
+      y: from.y + Math.sin(snapped) * distance,
+    };
+  };
+
   const updateCursor = (event) => {
     const canvas = canvasRef.value;
     if (!canvas) return;
@@ -117,12 +174,28 @@ export const useDrawing = (settings) => {
     activeColor.value = event.button === 2 ? settings.secondaryColor : settings.primaryColor;
     updateCursor(event);
     drawing.value = true;
-    lastPoint = getPointerPosition(event);
+    startPoint = getPointerPosition(event);
+    lastPoint = startPoint;
     smoothPoint = { ...lastPoint };
+    shiftActive = false;
+    shiftPoint = null;
   };
 
   const moveStroke = (event) => {
     if (!drawing.value) return;
+    if (event.shiftKey && startPoint) {
+      shiftActive = true;
+      const rawPoint = getPointerPosition(event);
+      const snap = event.ctrlKey || event.metaKey;
+      shiftPoint = snap ? snapTo45(startPoint, rawPoint) : rawPoint;
+      drawGhostSegment(startPoint, shiftPoint);
+      return;
+    }
+    if (shiftActive) {
+      shiftActive = false;
+      shiftPoint = null;
+      clearGhost();
+    }
     const rawPoint = getPointerPosition(event);
     const smoothing = settings.smoothingEnabled ? 0.95 : 0;
     const alpha = 1 - smoothing;
@@ -142,13 +215,21 @@ export const useDrawing = (settings) => {
   const endStroke = () => {
     if (!drawing.value) return;
     drawing.value = false;
+    if (shiftActive && startPoint && shiftPoint) {
+      drawSegment(startPoint, shiftPoint);
+      clearGhost();
+    }
     lastPoint = null;
     smoothPoint = null;
+    startPoint = null;
+    shiftPoint = null;
+    shiftActive = false;
     saveState();
   };
 
   const handlePointerLeave = () => {
     cursor.visible = false;
+    clearGhost();
     endStroke();
   };
 
@@ -383,6 +464,9 @@ export const useDrawing = (settings) => {
     },
     setGuideEl: (el) => {
       guideRef.value = el;
+    },
+    setGhostEl: (el) => {
+      ghostRef.value = el;
     },
     cursor,
     backgroundStyle,

@@ -9,6 +9,7 @@ const {
   CANVAS_SIZE,
   setCanvasEl,
   setGuideEl,
+  setGhostEl,
   cursor,
   backgroundStyle,
   startStroke,
@@ -35,6 +36,7 @@ const {
     <CanvasPanel
       :on-canvas-ready="setCanvasEl"
       :on-guide-ready="setGuideEl"
+      :on-ghost-ready="setGhostEl"
       :cursor="cursor"
       :background-style="backgroundStyle"
       :canvas-size="CANVAS_SIZE"

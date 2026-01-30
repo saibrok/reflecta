@@ -1,0 +1,40 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap');
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: var(--font-ui);
+  color: var(--text);
+}
+
+#app {
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 500px at 15% -20%, rgba(72, 224, 197, 0.18), transparent 60%),
+    radial-gradient(900px 700px at 100% 0%, rgba(255, 122, 89, 0.18), transparent 55%),
+    linear-gradient(180deg, var(--bg), var(--bg-soft));
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+p {
+  margin: 0;
+}
+
+button,
+select,
+input {
+  font-family: inherit;
+}

@@ -1,0 +1,5 @@
+@layer palette, base, ui, components;
+
+@import './styles/palette.css' layer(palette);
+@import './styles/base.css' layer(base);
+@import './styles/ui.css' layer(ui);

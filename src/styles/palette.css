@@ -1,0 +1,16 @@
+:root {
+  --font-display: 'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --font-ui: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --bg: #0f1115;
+  --bg-soft: #141824;
+  --panel: #171c28;
+  --panel-2: #1d2433;
+  --text: #eef1f6;
+  --muted: #9aa3b2;
+  --accent: #ff7a59;
+  --accent-2: #48e0c5;
+  --border: rgba(255, 255, 255, 0.08);
+  --shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+  --radius: 14px;
+  --radius-sm: 10px;
+}

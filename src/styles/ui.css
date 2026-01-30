@@ -46,6 +46,13 @@
   color: var(--muted);
 }
 
+.sub-label {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .ui-input {
   min-height: 42px;
   padding: 8px 12px;
@@ -150,6 +157,11 @@
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.canvas-bg {
+  position: absolute;
+  inset: 0;
 }
 
 .guide-canvas {

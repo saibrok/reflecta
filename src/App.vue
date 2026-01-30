@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import BaseButton from './ui/BaseButton.vue';
 import BaseSelect from './ui/BaseSelect.vue';
 import BaseToggle from './ui/BaseToggle.vue';
@@ -22,6 +22,9 @@ const settings = reactive({
   smoothingEnabled: false,
   primaryColor: '#ff7a59',
   secondaryColor: '#48e0c5',
+  backgroundColor: '#0f1115',
+  backgroundOpacity: 1,
+  exportBackground: false,
   eraser: false,
   guide: 'none',
 });
@@ -211,9 +214,19 @@ const clearCanvas = () => {
 const exportPng = () => {
   const canvas = canvasRef.value;
   if (!canvas) return;
+  let exportCanvas = canvas;
+  if (settings.exportBackground) {
+    exportCanvas = document.createElement('canvas');
+    exportCanvas.width = CANVAS_SIZE;
+    exportCanvas.height = CANVAS_SIZE;
+    const ctx = exportCanvas.getContext('2d');
+    ctx.fillStyle = toRgba(settings.backgroundColor, settings.backgroundOpacity);
+    ctx.fillRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    ctx.drawImage(canvas, 0, 0);
+  }
   const link = document.createElement('a');
   link.download = 'reflecta.png';
-  link.href = canvas.toDataURL('image/png');
+  link.href = exportCanvas.toDataURL('image/png');
   link.click();
 };
 
@@ -334,6 +347,27 @@ const renderGuides = () => {
   ctx.restore();
 };
 
+const toRgba = (hex, alpha = 1) => {
+  const normalized = hex.replace('#', '').trim();
+  const value =
+    normalized.length === 3
+      ? normalized
+          .split('')
+          .map((ch) => ch + ch)
+          .join('')
+      : normalized;
+  const int = parseInt(value, 16);
+  if (Number.isNaN(int)) return `rgba(0,0,0,${alpha})`;
+  const r = (int >> 16) & 255;
+  const g = (int >> 8) & 255;
+  const b = int & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
+
+const backgroundStyle = computed(() => ({
+  backgroundColor: toRgba(settings.backgroundColor, settings.backgroundOpacity),
+}));
+
 onMounted(() => {
   loadSettings();
   renderGuides();
@@ -417,6 +451,28 @@ watch(
             max="1"
             step="0.05"
           />
+        </div>
+
+        <div class="field">
+          <label>Background</label>
+          <div class="color-row">
+            <label class="color-swatch">
+              <input
+                v-model="settings.backgroundColor"
+                type="color"
+              />
+            </label>
+          </div>
+          <label class="sub-label">Background opacity</label>
+          <input
+            v-model.number="settings.backgroundOpacity"
+            class="ui-range"
+            type="range"
+            min="0"
+            max="1"
+            step="0.05"
+          />
+          <BaseToggle v-model="settings.exportBackground">Export background</BaseToggle>
         </div>
 
         <div class="field">
@@ -527,6 +583,10 @@ watch(
         class="canvas-wrap"
         @contextmenu.prevent
       >
+        <div
+          class="canvas-bg"
+          :style="backgroundStyle"
+        ></div>
         <canvas
           ref="canvasRef"
           class="draw-canvas"
